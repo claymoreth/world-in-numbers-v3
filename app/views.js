@@ -1,20 +1,20 @@
 // views.js — renders each page from data.js. All words are our own;
 // all numbers come from data.js (see the DATA SPEC for their sources).
-// v3 changes:
-//  - Overview: tightened header, headline and KPI cards so the GDP chart
-//    and the Regional Output Share panel both fit in a 1280x720 viewport.
-//  - Regions: the geographic world map is gone, replaced by a tile
-//    cartogram (2 rows x 5 columns, grouped by region), coloured by a
-//    single-hue green ramp. Clicking a tile opens the country detail.
-//  - Demographics: the pyramid uses fixed value-label columns (see
-//    charts.js) and the oldest bands are also listed in a table.
+// v3 layout revision (sidebar atlas): the top masthead is gone — navigation
+// lives in a fixed dark-green sidebar (brand, vertical nav, search, release
+// calendar, edition note). Overview is a stacked dashboard: headline, KPI
+// grid (3x2), full-width GDP chart, then a horizontal regional-share strip.
+// Regions is full-width: cartogram on top, country detail below (6-stat
+// strip + horizontal ranking strip). Demographics is mirrored: key
+// indicators on the left, pyramid on the right, trajectory and oldest
+// bands side by side below. No right sidebar on any page.
 
 import {
-  COUNTRIES, TOP10_TOTAL, REGIONS, CALENDAR, DEMO_SUMMARY, TRAJECTORY,
+  COUNTRIES, TOP10_TOTAL, REGIONS, DEMO_SUMMARY, TRAJECTORY,
   PYRAMID_2025, PYRAMID_1950, LAYERS, TILE_ORDER, buildArchive, countryByCode,
   layerValue, regionLayerValue,
 } from './data.js';
-import { lineChart, sparkline, pyramid, barRow, tileColor, tileTextDark, layerMinMax, layerRangeText } from './charts.js';
+import { lineChart, sparkline, pyramid, tileColor, tileTextDark, layerMinMax, layerRangeText } from './charts.js';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const fmtInt = (n) => n.toLocaleString('en-US');
@@ -30,56 +30,46 @@ function kpiCard(label, value, note, src, sparkValues) {
 // ---------------- Overview ----------------
 export function viewOverview(state) {
   const series =
-    state.chartTab === 'usa' ? { values: COUNTRIES[0].gdp, label: 'United States GDP', color: '#0f3d3e',
+    state.chartTab === 'usa' ? { values: COUNTRIES[0].gdp, label: 'United States GDP', color: '#0f3d3e', height: 110,
       annotations: [{ yearIndex: 0, text: '2020 $21.38tn — pandemic year low' }] } :
-    state.chartTab === 'china' ? { values: COUNTRIES[1].gdp, label: 'China GDP', color: '#2f6f8f', annotations: [] } :
-    { values: TOP10_TOTAL, label: 'Top-10 GDP total', color: '#e8a317',
+    state.chartTab === 'china' ? { values: COUNTRIES[1].gdp, label: 'China GDP', color: '#2f6f8f', height: 110, annotations: [] } :
+    { values: TOP10_TOTAL, label: 'Top-10 GDP total', color: '#e8a317', height: 110,
       annotations: [{ yearIndex: 0, text: '2020 $58.59tn' }, { yearIndex: 5, text: '2025 $78.51tn' }] };
   const tab = (key, label) => `<button class="pill${state.chartTab === key ? ' active' : ''}" data-chart-tab="${key}">${label}</button>`;
-  const regionBars = REGIONS.map((r) =>
-    barRow(r.name, r.share.toFixed(1) + '%', r.share, r.name === 'Asia',
-      `GDP $${r.gdp.toFixed(2)}tn · growth ${r.growth === null ? 'n/a' : '+' + r.growth.toFixed(1) + '%'}`)).join('');
-  const cal = CALENDAR.map((c) =>
-    `<div class="cal-item"><div class="pub">${esc(c.publisher)}</div><div class="ttl">${esc(c.title)}</div><div class="cad">${esc(c.cadence)}</div></div>`).join('');
+  const maxShare = Math.max(...REGIONS.map((r) => r.share));
+  const regionCells = REGIONS.map((r) =>
+    `<div class="region-cell"><div class="r-name">${esc(r.name)}</div>
+    <div class="r-share">${r.share.toFixed(1)}%</div>
+    <div class="bar-track"><span class="bar-fill${r.name === 'Asia' ? ' amber' : ''}" style="display:block;width:${(r.share / maxShare * 100).toFixed(1)}%"></span></div>
+    <div class="r-sub">GDP $${r.gdp.toFixed(2)}tn</div></div>`).join('');
   return `
   <div class="page-head">
-    <div><h1>United States tops $30.86 trillion as India passes China as the most populous nation</h1>
+    <div><h1>United States tops $30.86 trillion; India passes China as most populous</h1>
     <p class="dek">The ten largest economies now produce two-thirds of world output — every figure here traceable to its official release.</p></div>
-    <div class="edition-label"><strong>2025 Annual Reference</strong>Published October 2026</div>
   </div>
   <section class="kpis" aria-label="Key figures">
     ${kpiCard('World GDP', '$118.50tn', 'Top 10 hold 66.3%', 'IMF WEO, October 2026')}
     ${kpiCard('World population', '8.22bn', 'India most populous at 1,463.87m', 'World Bank WDI, 2025')}
     ${kpiCard('World GDP per capita', '$14,406', 'USA $90,027 · India $2,702', 'WDI, 2025')}
-    ${kpiCard('Top-10 share of world GDP', '66.3%', 'Top-10 total $78.51tn', 'Calculated from IMF WEO Oct 2026', TOP10_TOTAL)}
-    ${kpiCard('USA GDP', '$30.86tn', '+5.0% vs 2024', 'IMF WEO, October 2026', COUNTRIES[0].gdp)}
+    ${kpiCard('Top-10 share of GDP', '66.3%', 'Top-10 total $78.51tn', 'Calculated from IMF WEO Oct 2026')}
+    ${kpiCard('USA GDP', '$30.86tn', '+5.0% vs 2024', 'IMF WEO, October 2026')}
     ${kpiCard('India population', '1,463.87m', '57.28m more than China', 'World Bank WDI, 2025')}
   </section>
-  <div class="grid-main">
-    <section class="panel">
-      <div class="panel-head"><h2>Nominal GDP, 2020–2025</h2>
-        <a class="btn" href="#/rankings">Open Full Explorer</a></div>
-      <p class="panel-sub">Trillions of US dollars, nominal. Switch series below.</p>
+  <section class="panel">
+    <div class="panel-head"><h2>Nominal GDP, 2020–2025</h2>
       <div class="pills" role="tablist" aria-label="Chart series">
         ${tab('usa', 'USA GDP')}${tab('china', 'China GDP')}${tab('top10', 'Top-10 GDP')}
       </div>
-      <div id="home-chart">${lineChart(series)}</div>
-      <p class="src">Source: IMF, World Economic Outlook, October 2026. Top-10 total is calculated from the ten country series. USA grew +5.0% in 2025 (from $29.38tn to $30.86tn, calculated).</p>
-    </section>
-    <div>
-      <section class="panel">
-        <h2>Regional Output Share (2025)</h2>
-        <p class="panel-sub">Share of world GDP, calculated from the country figures.</p>
-        ${regionBars}
-        <p><a href="#/regions">Open Regions &rarr;</a></p>
-      </section>
-      <section class="panel">
-        <h2>Official Release Calendar</h2>
-        <p class="panel-sub">When the figures on this site are published.</p>
-        ${cal}
-      </section>
-    </div>
-  </div>`;
+      <a class="btn" href="#/rankings">Open Full Explorer</a></div>
+    <p class="panel-sub">Trillions of US dollars, nominal. Switch series below.</p>
+    <div id="home-chart">${lineChart(series)}</div>
+    <p class="src">Source: IMF, World Economic Outlook, October 2026. Top-10 total is calculated from the ten country series. USA grew +5.0% in 2025 (from $29.38tn to $30.86tn, calculated).</p>
+  </section>
+  <section class="panel">
+    <h2>Regional Output Share (2025)</h2>
+    <p class="panel-sub">Share of world GDP, calculated from the country figures. <a href="#/regions">Open Regions &rarr;</a></p>
+    <div class="region-strip">${regionCells}</div>
+  </section>`;
 }
 
 // ---------------- Rankings (sortable table, reused on Regions) ----------------
@@ -143,15 +133,7 @@ export function viewDemographics(state) {
     <p class="dek">In 1950 the world held 2.5 billion people with a median age of 22.2; by 2025 it holds 8.23 billion, median age 30.9.</p></div>
     <div class="edition-label"><strong>2025 Snapshot</strong>Latest Official Release</div>
   </div>
-  <div class="grid-2">
-    <section class="panel">
-      <div class="panel-head"><h2>Age-Sex Population Pyramid, ${year === 2025 ? '2025 (UN projection)' : '1950'}</h2>
-      <div class="pills">${pill(1950)}${pill(2025)}</div></div>
-      <div class="pyramid-legend"><span><span class="dot m"></span>Male</span><span><span class="dot f"></span>Female</span><span>Values in millions, in the columns at the edges</span></div>
-      <div class="pyramid-wrap" id="pyramid-chart">${pyramid(bands, s.note)}</div>
-      <div class="brackets">${brackets}</div>
-      <p class="src">Source: UN World Population Prospects 2024 (medium variant); 2025 is a projection.</p>
-    </section>
+  <div class="grid-2r">
     <div>
       <section class="panel">
         <h2>Key Demographic Indicators (2025)</h2>
@@ -166,20 +148,30 @@ export function viewDemographics(state) {
         <p>One person in three is under 20, yet the share aged 65 and over has doubled since 1950.
         The world is still young in absolute numbers, but its centre of weight keeps moving upward.</p>
       </section>
-      <section class="panel">
-        <h2>Demographic Trajectory</h2>
-        <table class="traj"><thead><tr><th>Year</th><th class="num">Median age</th><th class="num">Under 20</th>
-        <th class="num">20–64</th><th class="num">65+</th><th class="num">65+ per 100*</th></tr></thead>
-        <tbody>${traj}</tbody></table>
-        <p class="src">* 65+ per 100 aged 20–64. Source: UN World Population Prospects 2024 (medium variant); 2025 is a projection.</p>
-      </section>
-      <section class="panel">
-        <h2>Oldest bands, ${year} (millions)</h2>
-        <table><thead><tr><th>Age band</th><th class="num">Male</th><th class="num">Female</th><th class="num">Total</th></tr></thead>
-        <tbody>${oldest}</tbody></table>
-        <p class="src">Same figures as the top of the pyramid, in table form.</p>
-      </section>
     </div>
+    <section class="panel">
+      <div class="panel-head"><h2>Age-Sex Population Pyramid, ${year === 2025 ? '2025 (UN projection)' : '1950'}</h2>
+      <div class="pills">${pill(1950)}${pill(2025)}</div></div>
+      <div class="pyramid-legend"><span><span class="dot m"></span>Male</span><span><span class="dot f"></span>Female</span><span>Values in millions, in the columns at the edges</span></div>
+      <div class="pyramid-wrap" id="pyramid-chart">${pyramid(bands, s.note)}</div>
+      <div class="brackets">${brackets}</div>
+      <p class="src">Source: UN World Population Prospects 2024 (medium variant); 2025 is a projection.</p>
+    </section>
+  </div>
+  <div class="grid-2eq">
+    <section class="panel">
+      <h2>Demographic Trajectory</h2>
+      <table class="traj"><thead><tr><th>Year</th><th class="num">Median age</th><th class="num">Under 20</th>
+      <th class="num">20–64</th><th class="num">65+</th><th class="num">65+ per 100*</th></tr></thead>
+      <tbody>${traj}</tbody></table>
+      <p class="src">* 65+ per 100 aged 20–64. Source: UN World Population Prospects 2024 (medium variant); 2025 is a projection.</p>
+    </section>
+    <section class="panel">
+      <h2>Oldest bands, ${year} (millions)</h2>
+      <table><thead><tr><th>Age band</th><th class="num">Male</th><th class="num">Female</th><th class="num">Total</th></tr></thead>
+      <tbody>${oldest}</tbody></table>
+      <p class="src">Same figures as the top of the pyramid, in table form.</p>
+    </section>
   </div>`;
 }
 
@@ -213,7 +205,9 @@ export function viewRegions(state) {
     const txt = state.mapLayer === 'gdp' ? '$' + v.toFixed(2) + 'tn'
       : state.mapLayer === 'gdpPerCapita' ? '$' + fmtInt(v)
       : state.mapLayer === 'population' ? fmtInt(v) + 'm' : v.toFixed(3);
-    return barRow(r.name, txt, (v / rmax) * 100);
+    return `<div class="rank-cell"><div class="r-name">${esc(r.name)}</div>
+      <div class="r-share">${esc(txt)}</div>
+      <div class="bar-track"><span class="bar-fill" style="display:block;width:${(v / rmax * 100).toFixed(1)}%"></span></div></div>`;
   }).join('');
   const compare = state.compareCode && state.compareCode !== sel.code
     ? (() => {
@@ -235,35 +229,33 @@ export function viewRegions(state) {
     <div><button class="btn amber" id="export-csv">Export Regional CSV</button></div>
   </div>
   <div class="pills" style="margin-bottom:12px" role="tablist" aria-label="Cartogram layer">${tabs}</div>
-  <div class="grid-2">
-    <section class="panel">
-      <h2>Tile Cartogram — ${esc(layer.label)}</h2>
-      <p class="panel-sub">Tiles are ordered by region: North America, Europe, Asia, South America. Darker green = higher ${esc(layer.label.toLowerCase())}.</p>
-      <div class="tiles" id="cartogram">${tiles}</div>
-      <div class="cartogram-legend"><span>Low</span><span class="gradient-bar"></span><span>High</span>
-      <span>${esc(layer.label)} range: ${esc(layerRangeText(state.mapLayer))}</span></div>
-      <p class="src">Sources: IMF WEO October 2026 (GDP); World Bank WDI 2025 (population, GDP per capita); UNDP HDR 2025 (HDI, 2023). Each tile shows the active layer value.</p>
-    </section>
-    <div>
-      <section class="panel">
-        <div class="detail-name">${esc(sel.name)}</div>
-        <div class="detail-region">${esc(sel.region)} · Population ${fmtInt(sel.population)} million (2025)</div>
-        <div class="stat-grid">
-          <div class="stat-cell"><div class="s-val">$${sel.gdp[5].toFixed(2)}tn</div><div class="s-lab">GDP (2025)</div></div>
-          <div class="stat-cell"><div class="s-val">$${fmtInt(sel.gdpPerCapita)}</div><div class="s-lab">GDP per capita (2025)</div></div>
-          <div class="stat-cell"><div class="s-val">${fmtInt(sel.population)}m</div><div class="s-lab">Population (2025)</div></div>
-          <div class="stat-cell"><div class="s-val">${sel.hdi.toFixed(3)}</div><div class="s-lab">HDI (2023)</div></div>
-          <div class="stat-cell"><div class="s-val">${sel.unemployment.toFixed(1)}%</div><div class="s-lab">Unemployment (2025)</div></div>
-          <div class="stat-cell"><div class="s-val">${sel.inflation.toFixed(1)}%</div><div class="s-lab">Inflation (2025)</div></div>
-        </div>
-        <h3 style="margin-top:12px">Region Ranking — ${esc(layer.label)}</h3>
-        ${ranking}
-        <div class="compare-box"><label for="compare-select"><strong>Compare country:</strong></label>
-        <select id="compare-select"><option value="">Choose a country…</option>${options}</select></div>
-        ${compare}
-      </section>
+  <section class="panel">
+    <h2>Tile Cartogram — ${esc(layer.label)}</h2>
+    <p class="panel-sub">Tiles are ordered by region: North America, Europe, Asia, South America. Darker green = higher ${esc(layer.label.toLowerCase())}.</p>
+    <div class="tiles" id="cartogram">${tiles}</div>
+    <div class="cartogram-legend"><span>Low</span><span class="gradient-bar"></span><span>High</span>
+    <span>${esc(layer.label)} range: ${esc(layerRangeText(state.mapLayer))}</span></div>
+    <p class="src">Sources: IMF WEO October 2026 (GDP); World Bank WDI 2025 (population, GDP per capita); UNDP HDR 2025 (HDI, 2023). Each tile shows the active layer value.</p>
+  </section>
+  <section class="panel" id="country-detail">
+    <div class="panel-head">
+      <div><div class="detail-name">${esc(sel.name)}</div>
+      <div class="detail-region">${esc(sel.region)} · Population ${fmtInt(sel.population)} million (2025)</div></div>
+      <div class="compare-box" style="margin-top:0"><label for="compare-select"><strong>Compare country:</strong></label>
+      <select id="compare-select"><option value="">Choose a country…</option>${options}</select></div>
     </div>
-  </div>
+    <div class="stat-grid-6">
+      <div class="stat-cell"><div class="s-val">$${sel.gdp[5].toFixed(2)}tn</div><div class="s-lab">GDP (2025)</div></div>
+      <div class="stat-cell"><div class="s-val">$${fmtInt(sel.gdpPerCapita)}</div><div class="s-lab">GDP per capita (2025)</div></div>
+      <div class="stat-cell"><div class="s-val">${fmtInt(sel.population)}m</div><div class="s-lab">Population (2025)</div></div>
+      <div class="stat-cell"><div class="s-val">${sel.hdi.toFixed(3)}</div><div class="s-lab">HDI (2023)</div></div>
+      <div class="stat-cell"><div class="s-val">${sel.unemployment.toFixed(1)}%</div><div class="s-lab">Unemployment (2025)</div></div>
+      <div class="stat-cell"><div class="s-val">${sel.inflation.toFixed(1)}%</div><div class="s-lab">Inflation (2025)</div></div>
+    </div>
+    ${compare}
+    <h3 style="margin-top:12px">Region Ranking — ${esc(layer.label)}</h3>
+    <div class="rank-strip">${ranking}</div>
+  </section>
   <section class="panel">
     <h2>Benchmark Countries — Sortable Comparison (2025)</h2>
     <p class="panel-sub">Click any column header to sort. All figures 2025 except HDI (2023).</p>

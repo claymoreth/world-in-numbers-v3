@@ -1,7 +1,7 @@
 // main.js — bootstrap: hash router, shared header, page state, event binding.
 // Static only: no fetch, no network, no eval.
 
-import { REGIONS } from './data.js';
+import { REGIONS, CALENDAR } from './data.js';
 import { viewOverview, viewRankings, viewDemographics, viewRegions, viewArchive, viewSources } from './views.js';
 
 const state = {
@@ -21,21 +21,26 @@ const NAV = [
   ['/demographics', 'Demographics'], ['/archive', 'Data Tables'], ['/sources', 'Sources'],
 ];
 
-function renderHeader() {
+function renderSidebar() {
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const links = NAV.map(([href, label]) =>
     `<a href="#${href}" class="${state.route === href ? 'active' : ''}">${label}</a>`).join('');
-  document.getElementById('site-header').innerHTML = `
-    <div class="topbar"><span>The World in Numbers — Open World Accounts &amp; Reference Series (2020–2025)</span>
-    <span class="tag">Reference Edition | IMF WEO / World Bank WDI</span></div>
-    <div class="masthead">
-      <a class="brand" href="#/"><span class="mark">W</span><span><span class="name">The World in Numbers</span><br>
-      <span class="sub">A reference atlas of the world's ten largest economies</span></span></a>
-      <nav class="tabs" aria-label="Sections">${links}</nav>
-      <form class="searchbox" id="site-search" role="search">
-        <input id="site-search-input" type="search" placeholder="Search GDP, China, HDI..." aria-label="Search the archive">
-        <button type="submit">Search</button>
-      </form>
-    </div>`;
+  const cal = CALENDAR.map((c) =>
+    `<div class="side-cal-item"><div class="pub">${esc(c.publisher)}</div><div class="ttl">${esc(c.title)}</div><div class="cad">${esc(c.cadence)}</div></div>`).join('');
+  document.getElementById('sidebar').innerHTML = `
+    <a class="side-brand" href="#/"><span class="mark">W</span><span><span class="name">The World in Numbers</span>
+    <span class="sub">A reference atlas of the world's ten largest economies</span></span></a>
+    <nav class="side-nav" aria-label="Sections">${links}</nav>
+    <form class="side-search" id="site-search" role="search">
+      <input id="site-search-input" type="search" placeholder="Search GDP, China, HDI..." aria-label="Search the archive">
+      <button type="submit">Search</button>
+    </form>
+    <section class="side-cal" aria-label="Official release calendar">
+      <h2>Official Release Calendar</h2>
+      ${cal}
+    </section>
+    <div class="side-edition"><strong>2025 Annual Reference</strong>Published October 2026
+    <span>Reference Edition | IMF WEO / World Bank WDI</span></div>`;
   document.getElementById('site-search').addEventListener('submit', (e) => {
     e.preventDefault();
     state.archiveQuery = document.getElementById('site-search-input').value;
@@ -44,7 +49,7 @@ function renderHeader() {
 }
 
 function render() {
-  renderHeader();
+  renderSidebar();
   const app = document.getElementById('app');
   const view =
     state.route === '/rankings' ? viewRankings(state) :

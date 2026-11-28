@@ -9,13 +9,17 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header id="site-header"></header>
-<main id="app" aria-live="polite"></main>
-<noscript><p style="max-width:1240px;margin:20px auto;padding:0 18px">This reference site needs JavaScript to render its charts and tables.</p></noscript>
-<footer class="site-footer">
-  <p>The World in Numbers — Reference Edition. Figures: IMF World Economic Outlook (October 2026), World Bank World Development Indicators (July 2026), UNDP Human Development Report 2025, UN World Population Prospects 2024. Regional figures are calculated from the country figures shown; see the Sources page.</p>
-  <p>All figures are 2025 unless noted. HDI and life expectancy are 2023. The 2025 population pyramid is a UN projection.</p>
-</footer>
+<div class="shell">
+  <aside id="sidebar" aria-label="Site navigation"></aside>
+  <div class="content">
+    <main id="app" aria-live="polite"></main>
+    <noscript><p style="max-width:1020px;margin:20px auto;padding:0 20px">This reference site needs JavaScript to render its charts and tables.</p></noscript>
+    <footer class="site-footer">
+      <p>The World in Numbers — Reference Edition. Figures: IMF World Economic Outlook (October 2026), World Bank World Development Indicators (July 2026), UNDP Human Development Report 2025, UN World Population Prospects 2024. Regional figures are calculated from the country figures shown; see the Sources page.</p>
+      <p>All figures are 2025 unless noted. HDI and life expectancy are 2023. The 2025 population pyramid is a UN projection.</p>
+    </footer>
+  </div>
+</div>
 <script type="module" src="main.js"></script>
 </body>
 </html>
